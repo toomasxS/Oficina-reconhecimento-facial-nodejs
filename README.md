@@ -1,2 +1,8 @@
-# Oficina-reconhecimento-facial-nodejs
+ Oficina-reconhecimento-facial-nodejs
 aurauarauara
+
+https://kkrwzderwrngbkhaifjw.supabase.co/rest/v1/
+
+ API keys:
+
+ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtrcnd6ZGVyd3JuZ2JraGFpZmp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAwNjI2NDQsImV4cCI6MjA5NTYzODY0NH0.3NFFG_PSF7tj-KiM4CJb5rrjpxM7AE76MKwJto4-9T8
