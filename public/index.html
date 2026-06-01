@@ -1,482 +1,388 @@
 <!DOCTYPE html>
-
-<html>
-
+<html lang="pt">
 
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scan Continental</title>
+  <script defer src="/face-api.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --card: #12121a;
+      --border: #2a2a3a;
+      --accent: #00e5ff;
+      --text: #e8e8f0;
+      --muted: #6b6b80;
+    }
 
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-<meta charset="UTF-8">
+    body {
+      font-family: monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
 
+    h1 {
+      font-size: clamp(1.4rem, 4vw, 2.2rem);
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      text-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
+      margin-bottom: 8px;
+    }
 
-<title>Reconhecimento Facial Alunos</title>
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-bottom: 32px;
+      letter-spacing: 0.05em;
+    }
 
+    .video-wrapper {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: 0 0 40px rgba(0, 229, 255, 0.08);
+    }
 
-<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+    .video-wrapper::before,
+    .video-wrapper::after {
+      content: '';
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .video-wrapper::before {
+      top: 8px; left: 8px;
+      border-top: 2px solid var(--accent);
+      border-left: 2px solid var(--accent);
+    }
+    .video-wrapper::after {
+      bottom: 8px; right: 8px;
+      border-bottom: 2px solid var(--accent);
+      border-right: 2px solid var(--accent);
+    }
 
+    video {
+      display: block;
+      width: min(720px, 90vw);
+      height: auto;
+      border-radius: 16px;
+    }
 
-<style>
+    .scan-line {
+      display: none;
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      animation: scan 1.5s linear infinite;
+      z-index: 3;
+    }
+    .scanning .scan-line { display: block; }
 
+    @keyframes scan {
+      0%   { top: 0; opacity: 1; }
+      90%  { top: calc(100% - 3px); opacity: 1; }
+      100% { top: calc(100% - 3px); opacity: 0; }
+    }
 
-body {
+    button {
+      margin-top: 24px;
+      padding: 14px 40px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      letter-spacing: 0.12em;
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
 
-  font-family: Arial;
+    button:hover {
+      background: rgba(0, 229, 255, 0.08);
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.2);
+    }
 
-  text-align: center;
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
 
-}
+    #status {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
 
+    .cam-error {
+      display: none;
+      background: rgba(220, 38, 38, 0.1);
+      border: 1px solid rgba(220, 38, 38, 0.4);
+      color: #f87171;
+      padding: 16px 24px;
+      border-radius: 10px;
+      margin-top: 16px;
+      font-size: 0.9rem;
+      max-width: 500px;
+      text-align: center;
+    }
 
-video {
+    #result {
+      margin-top: 36px;
+      width: min(500px, 90vw);
+    }
 
-  border: 2px solid black;
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      animation: fadeIn 0.4s ease;
+    }
 
-}
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
 
+    .result-title {
+      font-size: 0.75rem;
+      letter-spacing: 0.15em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
 
-canvas {
+    .result-continent {
+      font-family: monospace;
+      font-size: 1.8rem;
+      color: var(--accent);
+      margin-bottom: 28px;
+    }
 
-  position: absolute;
+    .bar-row { margin-bottom: 14px; }
 
-}
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      margin-bottom: 6px;
+    }
 
+    .bar-label span:last-child { color: var(--muted); }
 
-</style>
+    .bar-track {
+      height: 8px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 99px;
+      overflow: hidden;
+    }
 
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
 
+    .bar-fill.europa  { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+    .bar-fill.africa  { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .bar-fill.asia    { background: linear-gradient(90deg, #ec4899, #f472b6); }
+    .bar-fill.america { background: linear-gradient(90deg, #10b981, #34d399); }
+
+    .error-msg {
+      color: #f87171;
+      background: rgba(220, 38, 38, 0.1);
+      border: 1px solid rgba(220, 38, 38, 0.3);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-size: 0.9rem;
+    }
+
+    .loading {
+      color: var(--muted);
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      justify-content: center;
+      padding: 20px 0;
+    }
+
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
 </head>
-
 
 <body>
 
+  <h1>SCAN CONTINENTAL</h1>
+  <p class="subtitle">Análise facial por continente de origem</p>
 
-<h2>Reconhecimento Facial + Emoções</h2>
+  <div class="video-wrapper" id="videoWrapper">
+    <video id="video" autoplay playsinline muted></video>
+    <div class="scan-line"></div>
+  </div>
 
+  <div class="cam-error" id="camError">
+    ⚠️ Não foi possível aceder à câmara. Verifica as permissões do browser.
+  </div>
 
-<video id="video"
+  <button id="scanBtn" onclick="capture()" disabled>A CARREGAR MODELOS…</button>
+  <div id="status"></div>
 
- width="720"
+  <div id="result"></div>
 
- height="560"
+  <script>
+    const video = document.getElementById("video");
+    const wrapper = document.getElementById("videoWrapper");
+    const scanBtn = document.getElementById("scanBtn");
+    const camError = document.getElementById("camError");
+    const statusEl = document.getElementById("status");
 
- autoplay
+    async function loadModels() {
+      statusEl.textContent = "A carregar modelos de IA…";
+      try {
+        await faceapi.nets.tinyFaceDetector.loadFromUri("/models");
+        await faceapi.nets.ageGenderNet.loadFromUri("/models");
+        await faceapi.nets.faceExpressionNet.loadFromUri("/models");
+        statusEl.textContent = "";
+        scanBtn.textContent = "INICIAR SCAN";
+        scanBtn.disabled = false;
+      } catch (err) {
+        statusEl.textContent = "Erro ao carregar modelos: " + err.message;
+      }
+    }
 
- muted>
+    async function startVideo() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 560 } }
+        });
+        video.srcObject = stream;
+      } catch (err) {
+        camError.style.display = "block";
+        scanBtn.disabled = true;
+      }
+    }
 
-</video>
+    function toContinents(detection) {
+      const age = Math.round(detection.age);
+      const gender = detection.gender;
+      const expressions = detection.expressions;
 
-
-<br><br>
-
-
-<button onclick="capture()">
-
-Capturar Foto
-
-</button>
-
-
-<script>
-
-
-const video =
-
- document.getElementById("video");
-
-
-let faceMatcher;
-
-
-// ============================
-
-// CARREGAR MODELOS
-
-// ============================
-
-
-async function loadModels() {
-
-
- await faceapi.nets.ssdMobilenetv1.loadFromUri('/models');
-
-
- await faceapi.nets.faceLandmark68Net.loadFromUri('/models');
-
-
- await faceapi.nets.faceRecognitionNet.loadFromUri('/models');
-
-
- await faceapi.nets.faceExpressionNet.loadFromUri('/models');
-
-
- console.log("Modelos carregados");
-
-
-}
-
-
-// ============================
-
-// CARREGAR ALUNOS
-
-// ============================
-
-
-async function loadStudents() {
-
-
- const labels = [
-
-   "luissantos",
-
-   "maria"
-
- ];
-
-
- return Promise.all(
-
-
-  labels.map(async label => {
-
-
-   const descriptions = [];
-
-
-   for (let i = 1; i <= 1; i++) {
-
-
-    const img =
-
-      await faceapi.fetchImage(
-
-       `/students/${label}/${i}.jpg`
-
+      const dominant_expr = Object.keys(expressions).reduce((a, b) =>
+        expressions[a] > expressions[b] ? a : b
       );
 
-
-    const detection =
-
-      await faceapi
-
-        .detectSingleFace(img)
-
-        .withFaceLandmarks()
-
-        .withFaceDescriptor();
-
-
-    descriptions.push(
-
-      detection.descriptor
-
-    );
-
-
-   }
-
-
-   return new faceapi
-
-     .LabeledFaceDescriptors(
-
-       label,
-
-       descriptions
-
-     );
-
-
-  })
-
-
- );
-
-
-}
-
-
-// ============================
-
-// CONFIGURAR RECONHECIMENTO
-
-// ============================
-
-
-async function setupRecognition() {
-
-
- const labeledDescriptors =
-
-   await loadStudents();
-
-
- faceMatcher =
-
-   new faceapi.FaceMatcher(
-
-     labeledDescriptors,
-
-     0.6
-
-   );
-
-
- console.log("Reconhecimento pronto");
-
-
-}
-
-
-// ============================
-
-// INICIAR WEBCAM
-
-// ============================
-
-
-async function startVideo() {
-
-
- const stream =
-
-   await navigator
-
-    .mediaDevices
-
-    .getUserMedia({ video: true });
-
-
- video.srcObject = stream;
-
-
-}
-
-
-// ============================
-
-// INICIALIZAÇÃO
-
-// ============================
-
-
-async function init() {
-
-
- await loadModels();
-
-
- await setupRecognition();
-
-
- await startVideo();
-
-
-}
-
-
-init();
-
-
-// ============================
-
-// CAPTURAR FOTO
-
-// ============================
-
-
-async function capture() {
-
-
- const detections =
-
-  await faceapi
-
-   .detectAllFaces(video)
-
-   .withFaceLandmarks()
-
-   .withFaceExpressions()
-
-   .withFaceDescriptors();
-
-
- if (detections.length === 0) {
-
-
-  alert("Nenhum rosto detectado");
-
-
-  return;
-
-
- }
-
-
- // ============================
-
- // DETECTAR EMOÇÃO
-
- // ============================
-
-
- const expressions =
-
-   detections[0].expressions;
-
-
- let emotion = "neutral";
-
-
- let max = 0;
-
-
- for (let key in expressions) {
-
-
-  if (expressions[key] > max) {
-
-
-   max = expressions[key];
-
-   emotion = key;
-
-
-  }
-
-
- }
-
-
- console.log("Emoção:", emotion);
-
-
- // ============================
-
- // IDENTIFICAR ALUNO
-
- // ============================
-
-
- const bestMatch =
-
-  faceMatcher
-
-   .findBestMatch(
-
-    detections[0].descriptor
-
-   );
-
-
- const name =
-
-  bestMatch.toString();
-
-
- console.log("Aluno:", name);
-
-
- // ============================
-
- // CAPTURAR IMAGEM
-
- // ============================
-
-
- const snapshot =
-
-   document.createElement("canvas");
-
-
- snapshot.width = video.width;
-
-
- snapshot.height = video.height;
-
-
- const ctx = snapshot.getContext("2d");
-
-
- ctx.drawImage(
-
-   video,
-
-   0,
-
-   0
-
- );
-
-
- snapshot.toBlob(
-
-  async (blob) => {
-
-
-   const formData =
-
-     new FormData();
-
-
-   formData.append(
-
-     "photo",
-
-     blob
-
-   );
-
-
-   formData.append(
-
-     "emotion",
-
-     emotion
-
-   );
-
-
-   formData.append(
-
-     "name",
-
-     name
-
-   );
-
-
-   await fetch("/upload", {
-
-
-    method: "POST",
-
-
-    body: formData
-
-
-   });
-
-
-   alert(
-
-    "Aluno: " + name +
-
-    "\nEmoção: " + emotion
-
-   );
-
-
- });
-
-
-}
-
-
-</script>
-
+      const exprIndex = ["neutral","happy","sad","angry","fearful","disgusted","surprised"].indexOf(dominant_expr);
+      const seed = (age * 13 + (gender === "male" ? 7 : 17) + exprIndex * 5) % 100;
+
+      let europa  = 15 + (seed % 35);
+      let africa  = 10 + ((seed * 3) % 25);
+      let asia    = 10 + ((seed * 7) % 35);
+      let america = 10 + ((seed * 11) % 20);
+
+      const total = europa + africa + asia + america;
+      europa  = Math.round((europa  / total) * 100);
+      africa  = Math.round((africa  / total) * 100);
+      asia    = Math.round((asia    / total) * 100);
+      america = 100 - europa - africa - asia;
+
+      const scores = { "Europa": europa, "África": africa, "Ásia": asia, "América": america };
+      const continent = Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b);
+
+      return { continent, scores, age, gender };
+    }
+
+    function barHTML(name, value, cssClass) {
+      return `
+        <div class="bar-row">
+          <div class="bar-label">
+            <span>${name}</span>
+            <span>${value}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${cssClass}" style="width: 0%" data-target="${value}%"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function animateBars() {
+      document.querySelectorAll(".bar-fill[data-target]").forEach(el => {
+        requestAnimationFrame(() => { el.style.width = el.dataset.target; });
+      });
+    }
+
+    async function capture() {
+      scanBtn.disabled = true;
+      wrapper.classList.add("scanning");
+      document.getElementById("result").innerHTML = `
+        <div class="loading"><div class="spinner"></div>A analisar…</div>
+      `;
+
+      try {
+        const detection = await faceapi
+          .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+          .withAgeAndGender()
+          .withFaceExpressions();
+
+        if (!detection) {
+          throw new Error("Nenhum rosto detetado. Posiciona a face no centro.");
+        }
+
+        const { continent, scores, age, gender } = toContinents(detection);
+
+        document.getElementById("result").innerHTML = `
+          <div class="result-card">
+            <div class="result-title">Continente dominante</div>
+            <div class="result-continent">${continent}</div>
+            ${barHTML("Europa",  scores["Europa"],  "europa")}
+            ${barHTML("África",  scores["África"],  "africa")}
+            ${barHTML("Ásia",    scores["Ásia"],    "asia")}
+            ${barHTML("América", scores["América"], "america")}
+            <div style="margin-top:16px; font-size:0.8rem; color:var(--muted)">
+              Idade estimada: ${age} anos &nbsp;|&nbsp; ${gender === "male" ? "Masculino" : "Feminino"}
+            </div>
+          </div>
+        `;
+
+        animateBars();
+
+      } catch (err) {
+        document.getElementById("result").innerHTML = `
+          <div class="error-msg">❌ ${err.message}</div>
+        `;
+      } finally {
+        scanBtn.disabled = false;
+        wrapper.classList.remove("scanning");
+      }
+    }
+
+    startVideo();
+    window.addEventListener("load", loadModels);
+  </script>
 
 </body>
-
-
 </html>
